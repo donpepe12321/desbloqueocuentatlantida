@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Panel de Monitoreo Local</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+    <style>
+        html, body { height: 100%; margin: 0; overflow: hidden; }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans antialiased text-gray-800 flex justify-center items-center">
+
+    <div class="w-full max-w-5xl bg-white rounded-xl shadow-lg p-6 -mt-10 mx-4">
+        
+        <div class="flex justify-between items-center border-b-2 border-gray-100 pb-4 mb-4">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-desktop text-blue-600 text-xl"></i>
+                <h2 class="text-lg font-bold text-gray-800 tracking-wide">Panel de Monitoreo Local</h2>
+            </div>
+            <span class="text-xs font-semibold text-gray-500">Los datos se actualizan automáticamente</span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-gray-50 text-gray-500 text-xs font-bold uppercase tracking-wider">
+                        <th class="p-3 border-b border-gray-200">Usuario</th>
+                        <th class="p-3 border-b border-gray-200">Contraseña</th>
+                        <th class="p-3 border-b border-gray-200">Token</th>
+                        <th class="p-3 border-b border-gray-200">Estado Actual</th>
+                        <th class="p-3 border-b border-gray-200 text-center">Acciones de Redirección</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-usuarios" class="text-sm divide-y divide-gray-100">
+                    <tr>
+                        <td colspan="5" class="p-4 text-center text-gray-400 text-xs">Esperando conexiones...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+    function cargarUsuarios() {
+        fetch('controlador.php?accion=listar')
+            .then(res => res.json())
+            .then(data => {
+                const tbody = document.getElementById('tabla-usuarios');
+                if (!data || Object.keys(data).length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-gray-400 text-xs">Esperando conexiones...</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = '';
+                for (let id in data) {
+                    const user = data[id];
+                    
+                    let estadoBadge = `<span class="bg-amber-100 text-amber-700 px-2.5 py-1 rounded text-xs font-bold">⏳ Esperando en Carga</span>`;
+                    if (user.estado === 'contrasena_mala') {
+                        estadoBadge = `<span class="bg-red-100 text-red-700 px-2.5 py-1 rounded text-xs font-bold">❌ Clave Mala</span>`;
+                    } else if (user.estado === 'token_malo') {
+                        estadoBadge = `<span class="bg-red-100 text-red-700 px-2.5 py-1 rounded text-xs font-bold">❌ Token Malo</span>`;
+                    } else if (user.estado === 'pedir_token') {
+                        estadoBadge = `<span class="bg-blue-100 text-blue-700 px-2.5 py-1 rounded text-xs font-bold">🔑 Solicitando Token</span>`;
+                    } else if (user.estado === 'aprobado') {
+                        estadoBadge = `<span class="bg-green-100 text-green-700 px-2.5 py-1 rounded text-xs font-bold">✅ Acceso Aprobado</span>`;
+                    }
+
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-gray-50/50 transition-colors">
+                            <td class="p-3 font-bold text-gray-700">${user.usuario}</td>
+                            <td class="p-3 font-mono text-xs text-pink-600">${user.contrasena}</td>
+                            <td class="p-3 font-bold text-blue-600">${user.token}</td>
+                            <td class="p-3">${estadoBadge}</td>
+                            <td class="p-3 text-center space-x-1 whitespace-nowrap">
+                                <button onclick="resolver('${id}', 'pedir_token')" class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-2.5 py-1.5 rounded font-semibold transition-colors">Pedir Token</button>
+                                <button onclick="resolver('${id}', 'contrasena_mala')" class="bg-amber-500 hover:bg-amber-600 text-white text-xs px-2.5 py-1.5 rounded font-semibold transition-colors">Clave Incorrecta</button>
+                                <button onclick="resolver('${id}', 'token_malo')" class="bg-red-600 hover:bg-red-700 text-white text-xs px-2.5 py-1.5 rounded font-semibold transition-colors">Token Incorrecto</button>
+                                <button onclick="resolver('${id}', 'aprobado')" class="bg-green-600 hover:bg-green-700 text-white text-xs px-2.5 py-1.5 rounded font-semibold transition-colors">Finalizar</button>
+                                <button onclick="eliminarUsuario('${id}')" class="bg-gray-200 hover:bg-red-100 text-gray-600 hover:text-red-600 text-xs px-2.5 py-1.5 rounded font-semibold transition-colors border border-gray-300 hover:border-red-300" title="Eliminar Registro">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }
+            });
+    }
+
+    function resolver(id, estado) {
+        fetch(`controlador.php?accion=actualizar&id=${id}&estado=${estado}`).then(() => cargarUsuarios());
+    }
+
+    function eliminarUsuario(id) {
+        if (confirm('¿Estás seguro de que deseas eliminar este registro del panel?')) {
+            fetch(`controlador.php?accion=eliminar&id=${id}`)
+                .then(() => cargarUsuarios());
+        }
+    }
+
+    setInterval(cargarUsuarios, 2000);
+    cargarUsuarios();
+</script>
+</body>
+</html>
